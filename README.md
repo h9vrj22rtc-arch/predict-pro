@@ -3,7 +3,7 @@
 Plataforma deportiva responsive con calendarios, resultados, historial y transparencia estadística. Desplegada en Cloudflare Workers.
 
 ## Funcionalidades
-- Calendario y resultados para fútbol, baloncesto, tenis ATP/WTA, NFL, hockey NHL y béisbol MLB.
+- Calendario y resultados para fútbol, baloncesto, tenis ATP/WTA, NFL, hockey NHL y béisbol MLB. El tenis combina los marcadores ATP y WTA y muestra el nombre de cada torneo.
 - Búsqueda por equipos, jugadores y competición.
 - Actualización manual y recopilación programada cada 30 minutos.
 - Historial propio en Cloudflare D1 (jurisdicción UE).
