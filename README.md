@@ -9,7 +9,7 @@ Plataforma deportiva responsive con calendarios, resultados, histórico, estadí
 - Importación histórica progresiva por meses desde enero de 2024.
 - Resúmenes de partidos y estadísticas detalladas cuando ESPN los proporciona.
 - Predicciones experimentales guardadas una sola vez antes del comienzo; no se generan pronósticos retrospectivos.
-- Evaluación retrospectiva únicamente contra resultados confirmados y predicciones previas.
+- Evaluación retrospectiva únicamente contra resultados confirmados y predicciones previas, con Brier Score multiclase en fútbol y precisión por resultado.
 - Panel de estado de ingestas, histórico, estadísticas y metodología.
 - Observabilidad de logs y trazas activada.
 
@@ -32,7 +32,7 @@ La base D1 `predict-pro-data` contiene:
 - `events`: eventos, participantes, resultados y estado.
 - `predictions`: predicciones versionadas por evento.
 - `event_stats`: resúmenes de partido recuperados de ESPN.
-- `model_evaluations`: métricas retrospectivas.
+- `model_evaluations`: probabilidades pronosticadas, resultado real, Brier Score y precisión retrospectiva.
 - `ingestion_runs`: auditoría de ejecuciones y errores.
 - `backfill_state`: avance mensual de la importación histórica.
 
