@@ -3,7 +3,7 @@
 Plataforma deportiva responsive con calendarios, resultados, histórico, estadísticas y predicciones experimentales. Desplegada en Cloudflare Workers con almacenamiento D1 en la UE.
 
 ## Funcionalidades
-- Calendario y resultados de fútbol (Premier League), NBA, tenis ATP/WTA, NFL, NHL y MLB.
+- Calendario y resultados de fútbol (Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 y Champions League), NBA, tenis ATP/WTA, NFL, NHL y MLB.
 - Búsqueda por equipos, jugadores y competición.
 - Actualización manual y recopilación programada cada 30 minutos.
 - Importación histórica progresiva desde enero de 2024, con dos meses por deporte en cada ciclo automático.
@@ -25,7 +25,7 @@ Plataforma deportiva responsive con calendarios, resultados, histórico, estadí
 - `GET /api/performance`
 
 ## Fuentes
-Los deportes de equipo utilizan ESPN Scoreboard API. El tenis combina los marcadores ATP y WTA de ESPN y normaliza los partidos agrupados dentro de torneos. La API pública no ofrece SLA; su disponibilidad, cobertura y estructura pueden cambiar. Las peticiones de ingesta tienen tiempos máximos y los errores se registran para diagnóstico.
+Los deportes de equipo utilizan los marcadores públicos de ESPN. Fútbol agrega seis competiciones europeas principales (Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 y Champions League). El tenis combina los marcadores ATP y WTA de ESPN y normaliza los partidos agrupados dentro de torneos. La API pública no ofrece SLA; su disponibilidad, cobertura y estructura pueden cambiar. Las peticiones de ingesta tienen tiempos máximos y los errores se registran para diagnóstico.
 
 ## Almacenamiento
 La base D1 `predict-pro-data` contiene:
