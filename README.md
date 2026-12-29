@@ -36,7 +36,7 @@ La base D1 `predict-pro-data` contiene:
 - `ingestion_runs`: auditoría de ejecuciones y errores.
 - `backfill_state`: avance mensual de la importación histórica.
 
-La ingesta programada se ejecuta cada 30 minutos. Las consultas de calendario también actualizan el histórico. El backfill procesa un mes por deporte en cada ejecución y avanza progresivamente. Los resultados se evalúan solo contra predicciones que ya existían antes del comienzo.
+La ingesta programada se ejecuta cada 30 minutos y procesa los deportes de forma secuencial para reducir presión sobre ESPN y D1. Cada petición externa tiene un tiempo máximo de espera; las ejecuciones interrumpidas se cierran y se reintentan en el siguiente ciclo. Las consultas de calendario también actualizan el histórico. El backfill procesa un mes por deporte en cada ejecución y avanza progresivamente. Los resultados se evalúan solo contra predicciones que ya existían antes del comienzo.
 
 ## Modelo actual: predictive-context-v2
 - Fútbol: estimación 1X2 con distribución de Poisson a partir de promedios ofensivos y defensivos recientes.
