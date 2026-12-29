@@ -11,7 +11,7 @@ async function fetchSportEvents(sport){
   if(sport==="tenis"){
     const tours=["atp","wta"];
     const results=await Promise.allSettled(tours.map(async tour=>{
-      const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/tennis/"+tour+"/scoreboard",{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"}});
+      const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/tennis/"+tour+"/scoreboard",{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:90,cacheEverything:true}});
       if(!r.ok)throw Error(tour.toUpperCase()+" ESPN "+r.status);
       const data=await r.json(),matches=[];
       for(const tournament of data.events||[]){
@@ -90,7 +90,7 @@ export default {
   if(u.pathname==="/api/history"){
     if(!env.DB)return Response.json({error:"Base de datos no conectada"},{status:503});
     const days=Math.max(1,Math.min(90,Number(u.searchParams.get("days")||30)));
-    const rows=await env.DB.prepare("SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.start_at>=datetime('now',?) ORDER BY e.start_at DESC LIMIT 500").bind("-"+days+" days").all();
+    const rows=await env.DB.prepare("SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.start_at>=datetime('now',?) AND e.start_at<=CURRENT_TIMESTAMP ORDER BY e.start_at DESC LIMIT 500").bind("-"+days+" days").all();
     return Response.json({days,events:rows.results||[]});
   }
   if(u.pathname==="/api/events"){
@@ -99,7 +99,7 @@ export default {
     try{
       const board=await fetchSportEvents(sport),raw=board.events;
       if(env.DB)for(const e of raw)await persistEvent(env,sport,e);
-      const events=raw.map(e=>{const c=e.competitions?.[0]||{},a=c.competitors||[],h=a.find(x=>x.homeAway==="home")||a[0]||{},v=a.find(x=>x.homeAway==="away")||a[1]||{},st=c.status?.type||e.status?.type||{},future=Date.parse(e.date||"")>Date.now()&&st.state!=="in"&&!st.completed;return{id:e.id,competition:board.leagueName||NAMES[sport],date:e.date,home:h.team?.displayName||h.team?.name||h.athlete?.displayName||h.displayName||"Por determinar",away:v.team?.displayName||v.team?.name||v.athlete?.displayName||v.displayName||"Por determinar",homeScore:h.score??h.linescores?.map(x=>x.displayValue||x.value).join(" ")??null,awayScore:v.score??v.linescores?.map(x=>x.displayValue||x.value).join(" ")??null,live:st.state==="in",completed:st.completed===true,prediction:future?prediction(h,v,sport):{available:false,reason:"Los pronósticos solo se publican antes del inicio del evento."}}});
+      const events=raw.map(e=>{const c=e.competitions?.[0]||{},a=c.competitors||[],h=a.find(x=>x.homeAway==="home")||a[0]||{},v=a.find(x=>x.homeAway==="away")||a[1]||{},st=c.status?.type||e.status?.type||{},future=Date.parse(e.date||"")>Date.now()&&st.state!=="in"&&!st.completed;return{id:e.id,competition:e.name||board.leagueName||NAMES[sport],date:e.date,home:h.team?.displayName||h.team?.name||h.athlete?.displayName||h.displayName||"Por determinar",away:v.team?.displayName||v.team?.name||v.athlete?.displayName||v.displayName||"Por determinar",homeScore:h.score??h.linescores?.map(x=>x.displayValue||x.value).join(" ")??null,awayScore:v.score??v.linescores?.map(x=>x.displayValue||x.value).join(" ")??null,live:st.state==="in",completed:st.completed===true,prediction:future?prediction(h,v,sport):{available:false,reason:"Los pronósticos solo se publican antes del inicio del evento."}}});
       return Response.json({sport,events,source:"ESPN",updatedAt:new Date().toISOString()},{headers:{"Cache-Control":"public, max-age=60"}});
     }catch(e){return Response.json({error:"No se pudieron cargar los eventos",detail:e.message},{status:502})}
   }
