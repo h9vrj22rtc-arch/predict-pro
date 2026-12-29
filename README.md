@@ -7,7 +7,7 @@ Plataforma deportiva responsive con calendarios, resultados, histórico, estadí
 - Búsqueda por equipos, jugadores y competición.
 - Actualización manual y recopilación programada cada 30 minutos.
 - Importación histórica progresiva desde enero de 2024, con dos meses por deporte en cada ciclo automático.
-- Resúmenes de partidos y estadísticas detalladas cuando ESPN los proporciona.
+- Resúmenes de partidos y estadísticas detalladas cuando ESPN los proporciona; el enriquecimiento de tenis reintenta recuperar marcadores finales y parciales.
 - Predicciones experimentales guardadas una sola vez antes del comienzo; no se generan pronósticos retrospectivos.
 - Evaluación retrospectiva únicamente contra resultados confirmados y predicciones previas, con Brier Score multiclase en fútbol y precisión por resultado.
 - Panel de estado de ingestas, histórico, estadísticas y metodología.
