@@ -98,7 +98,7 @@ async function ingestSport(env,sport){
   const live=await fetchSportEvents(sport);for(const e of live.events){await persistEvent(env,sport,e);count++;}
   const pending=await env.DB.prepare("SELECT event_id FROM events WHERE sport=? AND status='final' AND event_id NOT IN (SELECT event_id FROM event_stats WHERE sport=?) ORDER BY start_at DESC LIMIT 2").bind(sport,sport).all();
   for(const row of pending.results||[])await storeEventSummary(env,sport,row.event_id);
-  await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,events_seen=?,predictions_saved=(SELECT COUNT(*) FROM predictions WHERE created_at>=started_at AND sport=?) WHERE id=?").bind(count,sport,runId).run();return count;
+  await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,events_seen=?,predictions_saved=(SELECT COUNT(*) FROM predictions WHERE created_at >= (SELECT started_at FROM ingestion_runs WHERE id=?) AND sport=?) WHERE id=?").bind(count,runId,sport,runId).run();return count;
  }catch(e){await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,error=? WHERE id=?").bind(String(e.message||e).slice(0,500),runId).run();throw e;}
 }
 export default {
@@ -132,7 +132,7 @@ export default {
   if(u.pathname==="/api/history"){
     if(!env.DB)return Response.json({error:"Base de datos no conectada"},{status:503});
     const days=Math.max(1,Math.min(3650,Number(u.searchParams.get("days")||30))),sport=u.searchParams.get("sport");
-    const rows=await env.DB.prepare("SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.start_at>=datetime('now',?) AND e.start_at<=CURRENT_TIMESTAMP AND (? IS NULL OR e.sport=?) ORDER BY e.start_at DESC LIMIT 500").bind("-"+days+" days",sport,sport).all();
+    const rows=await env.DB.prepare("SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.status='final' AND e.start_at>=datetime('now',?) AND e.start_at<=CURRENT_TIMESTAMP AND (? IS NULL OR e.sport=?) ORDER BY e.start_at DESC LIMIT 500").bind("-"+days+" days",sport,sport).all();
     return Response.json({days,events:rows.results||[]});
   }
   if(u.pathname==="/api/events"){
