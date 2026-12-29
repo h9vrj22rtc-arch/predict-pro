@@ -214,10 +214,11 @@ export default {
     return Response.json({days,date:date||null,events:rows.results||[],note:"El histórico se alimenta con backfill mensual y reconciliación diaria de los últimos 3 días."});
   }
   if(u.pathname==="/api/events"){
-    const sport=u.searchParams.get("sport")||"futbol";
+    const sport=u.searchParams.get("sport")||"futbol",date=u.searchParams.get("date");
     if(!SPORTS[sport])return Response.json({error:"Deporte no válido"},{status:400});
+    if(date&&!/^\\d{8}$/.test(date))return Response.json({error:"Fecha no válida. Usa YYYYMMDD."},{status:400});
     try{
-      const board=await fetchSportEvents(sport),raw=board.events;
+      const board=await fetchSportEvents(sport,date||null),raw=board.events;
       if(env.DB)for(const e of raw)await persistEvent(env,sport,e);
       const events=await Promise.all(raw.map(async e=>{const c=e.competitions?.[0]||{},a=c.competitors||[],h=a.find(x=>x.homeAway==="home")||a[0]||{},v=a.find(x=>x.homeAway==="away")||a[1]||{},st=c.status?.type||e.status?.type||{},future=Date.parse(e.date||"")>Date.now()&&st.state!=="in"&&!st.completed;return{id:e.id,sport,competition:e.leagueName||e.name||board.leagueName||NAMES[sport],date:e.date,home:h.team?.displayName||h.team?.name||h.athlete?.displayName||h.displayName||"Por determinar",away:v.team?.displayName||v.team?.name||v.athlete?.displayName||v.displayName||"Por determinar",homeScore:h.score??h.linescores?.map(x=>x.displayValue||x.value).join(" ")??null,awayScore:v.score??v.linescores?.map(x=>x.displayValue||x.value).join(" ")??null,live:st.state==="in",completed:st.completed===true,prediction:future?await smartPrediction(env,sport,e,h,v):{available:false,reason:"Los pronósticos solo se publican antes del inicio del evento."}}}));
       return Response.json({sport,events,source:"ESPN",updatedAt:new Date().toISOString()},{headers:{"Cache-Control":"public, max-age=60"}});
