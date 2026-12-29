@@ -182,7 +182,7 @@ export default {
     if(!env.DB)return Response.json({error:"Base de datos no conectada"},{status:503});
     const days=Math.max(1,Math.min(3650,Number(u.searchParams.get("days")||30))),sport=u.searchParams.get("sport"),date=u.searchParams.get("date");
     if(sport&&!SPORTS[sport])return Response.json({error:"Deporte no válido"},{status:400});
-    if(date&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return Response.json({error:"Fecha no válida. Usa YYYY-MM-DD."},{status:400});
+    if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return Response.json({error:"Fecha no válida. Usa YYYY-MM-DD."},{status:400});
     const base="SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.status='final' AND e.home_score IS NOT NULL AND e.away_score IS NOT NULL";
     const rows=date
       ? await env.DB.prepare(base+" AND date(e.start_at)=date(?) AND (? IS NULL OR e.sport=?) ORDER BY e.start_at DESC LIMIT 500").bind(date,sport,sport).all()
