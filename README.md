@@ -22,10 +22,11 @@ Plataforma deportiva responsive con calendarios, resultados, histórico, estadí
 - `GET /api/history?days=30&sport=futbol` (1–3650 días, máximo 500 eventos)
 - `GET /api/stats?sport=futbol&team=...`
 - `GET /api/team-stats?sport=futbol&team=...`
+- `GET /api/match-insight?sport=futbol&id=EVENT_ID` (acumulados de equipo sobre todo el histórico importado, últimos 10 para tendencia, hasta 100 H2H y hasta 500 boxscores para estadísticas individuales)
 - `GET /api/performance`
 
 ## Fuentes
-Los deportes de equipo utilizan los marcadores públicos de ESPN. Fútbol agrega seis competiciones europeas principales (Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 y Champions League). El tenis combina los marcadores ATP y WTA de ESPN y normaliza los partidos agrupados dentro de torneos. La API pública no ofrece SLA; su disponibilidad, cobertura y estructura pueden cambiar. Las peticiones de ingesta tienen tiempos máximos y los errores se registran para diagnóstico.
+Los deportes de equipo utilizan los marcadores públicos de ESPN. Fútbol agrega seis competiciones europeas principales (Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 y Champions League). El tenis combina los marcadores ATP y WTA de ESPN y normaliza los partidos agrupados dentro de torneos. Los acumulados de equipo usan todos los partidos finalizados importados con marcador. Las estadísticas individuales dependen de los boxscores realmente importados y no equivalen a una carrera completa; el H2H se limita a los últimos 100 cruces consultados y los boxscores a 500 registros por ficha. La API pública no ofrece SLA; su disponibilidad, cobertura y estructura pueden cambiar. Las peticiones de ingesta tienen tiempos máximos y los errores se registran para diagnóstico.
 
 ## Almacenamiento
 La base D1 `predict-pro-data` contiene:
