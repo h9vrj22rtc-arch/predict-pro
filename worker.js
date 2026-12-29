@@ -63,8 +63,21 @@ async function persistEvent(env,sport,e){
   const c=e.competitions?.[0]||{},a=c.competitors||[],h=a.find(x=>x.homeAway==="home")||a[0]||{},v=a.find(x=>x.homeAway==="away")||a[1]||{},st=c.status?.type||e.status?.type||{};
   const home=h.team?.displayName||h.team?.name||"Por determinar",away=v.team?.displayName||v.team?.name||"Por determinar";
   const status=st.completed?"final":st.state==="in"?"live":"scheduled";
+  let homeScore=h.score==null?null:Number(h.score),awayScore=v.score==null?null:Number(v.score);
+  // ESPN Tennis puede publicar ganador y parciales por set en vez de score numérico.
+  // Normalizamos a sets ganados para que el histórico y el rendimiento no queden vacíos.
+  if(sport==="tenis" && status==="final" && (homeScore==null||awayScore==null)){
+    const hs=h.linescores||[],as=v.linescores||[];
+    let homeSets=0,awaySets=0;
+    for(let i=0;i<Math.min(hs.length,as.length);i++){
+      const x=Number(hs[i].value??hs[i].displayValue),y=Number(as[i].value??as[i].displayValue);
+      if(Number.isFinite(x)&&Number.isFinite(y)){if(x>y)homeSets++;else if(y>x)awaySets++;}
+    }
+    if(h.winner===true||v.winner===true){homeScore=h.winner===true?1:0;awayScore=v.winner===true?1:0;}
+    else if(hs.length&&as.length&&(homeSets||awaySets)){homeScore=homeSets;awayScore=awaySets;}
+  }
   await env.DB.prepare("INSERT INTO events(sport,event_id,competition,start_at,home_name,away_name,home_score,away_score,status,source,updated_at) VALUES(?,?,?,?,?,?,?,?,?,'ESPN',CURRENT_TIMESTAMP) ON CONFLICT(sport,event_id) DO UPDATE SET competition=excluded.competition,start_at=excluded.start_at,home_name=excluded.home_name,away_name=excluded.away_name,home_score=excluded.home_score,away_score=excluded.away_score,status=excluded.status,updated_at=CURRENT_TIMESTAMP")
-    .bind(sport,String(e.id),e.name||null,e.date,home,away,h.score==null?null:Number(h.score),v.score==null?null:Number(v.score),status).run();
+    .bind(sport,String(e.id),e.name||null,e.date,home,away,homeScore,awayScore,status).run();
   // Guardar una única predicción previa al inicio. Nunca recalcular con datos posteriores al partido.
   const startsAt=Date.parse(e.date||"");
   const isFuture=status==="scheduled" && Number.isFinite(startsAt) && startsAt>Date.now();
