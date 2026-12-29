@@ -227,7 +227,7 @@ export default {
   if(u.pathname==="/api/events"){
     const sport=u.searchParams.get("sport")||"futbol",date=u.searchParams.get("date");
     if(!SPORTS[sport])return Response.json({error:"Deporte no válido"},{status:400});
-    if(date&&!/^\\d{8}$/.test(date))return Response.json({error:"Fecha no válida. Usa YYYYMMDD."},{status:400});
+    if(date&&!/^\d{8}$/.test(date))return Response.json({error:"Fecha no válida. Usa YYYYMMDD."},{status:400});
     try{
       const board=await fetchSportEvents(sport,date||null),raw=board.events;
       if(env.DB)for(const e of raw)await persistEvent(env,sport,e);
