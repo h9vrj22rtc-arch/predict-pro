@@ -4,7 +4,7 @@ Plataforma deportiva responsive con calendarios, resultados, histórico, estadí
 
 ## Funcionalidades
 - Calendario y resultados de fútbol (Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 y Champions League), NBA, tenis ATP/WTA, NFL, NHL y MLB.
-- Búsqueda por equipos, jugadores y competición.
+- Búsqueda por equipos y competición, con filtros interactivos por competición y estado (en directo, próximos y finalizados).
 - Actualización manual y recopilación programada cada 30 minutos.
 - Importación histórica progresiva desde enero de 2024, con dos meses por deporte en cada ciclo automático.
 - Resúmenes de partidos y estadísticas detalladas cuando ESPN los proporciona; el enriquecimiento de tenis reintenta recuperar marcadores finales y parciales.
