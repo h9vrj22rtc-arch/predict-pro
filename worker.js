@@ -20,7 +20,7 @@ async function fetchSportEvents(sport,month=null){
   if(sport==="tenis"){
     const tours=["atp","wta"];
     const results=await Promise.allSettled(tours.map(async tour=>{
-      const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/tennis/"+tour+"/scoreboard"+(month?"?dates="+month:""),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true}});
+      const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/tennis/"+tour+"/scoreboard"+(month?"?dates="+month+"&limit=500":"?limit=500"),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true}});
       if(!r.ok)throw Error(tour.toUpperCase()+" ESPN "+r.status);
       const data=await r.json(),matches=[];
       for(const tournament of data.events||[]){
@@ -38,7 +38,7 @@ async function fetchSportEvents(sport,month=null){
     if(!events.length && results.every(x=>x.status==="rejected"))throw Error("No se pudo consultar ATP ni WTA");
     return {events,leagueName:"Tenis ATP / WTA"};
   }
-  const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+SPORTS[sport]+"/scoreboard"+(month?"?dates="+month:""),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true}});
+  const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+SPORTS[sport]+"/scoreboard"+(month?"?dates="+month+"&limit=500":"?limit=500"),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true}});
   if(!r.ok)throw Error("ESPN "+r.status);
   const data=await r.json();
   return {events:data.events||[],leagueName:data.leagues?.[0]?.name||NAMES[sport]};
@@ -132,7 +132,7 @@ export default {
   if(u.pathname==="/api/history"){
     if(!env.DB)return Response.json({error:"Base de datos no conectada"},{status:503});
     const days=Math.max(1,Math.min(3650,Number(u.searchParams.get("days")||30))),sport=u.searchParams.get("sport");
-    const rows=await env.DB.prepare("SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.status='final' AND e.start_at>=datetime('now',?) AND e.start_at<=CURRENT_TIMESTAMP AND (? IS NULL OR e.sport=?) ORDER BY e.start_at DESC LIMIT 500").bind("-"+days+" days",sport,sport).all();
+    const rows=await env.DB.prepare("SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.status='final' AND datetime(e.start_at)>=datetime('now',?) AND datetime(e.start_at)<=CURRENT_TIMESTAMP AND (? IS NULL OR e.sport=?) ORDER BY e.start_at DESC LIMIT 500").bind("-"+days+" days",sport,sport).all();
     return Response.json({days,events:rows.results||[]});
   }
   if(u.pathname==="/api/events"){
