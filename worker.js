@@ -46,10 +46,10 @@ async function fetchSportEvents(sport,month=null){
 
 async function smartPrediction(env,sport,event,home,away){
   const hn=home.team?.displayName||home.team?.name||home.athlete?.displayName||home.displayName||"",an=away.team?.displayName||away.team?.name||away.athlete?.displayName||away.displayName||"";
-  if(!hn||!an||!env.DB)return prediction(home,away,sport);
+  if(!hn||!an||!env.DB)return {available:false,reason:"No se han podido identificar ambos participantes para el análisis."};
   const [hr,ar]=await Promise.all([env.DB.prepare("SELECT home_name,away_name,home_score,away_score FROM events WHERE sport=? AND status='final' AND (home_name=? OR away_name=?) ORDER BY start_at DESC LIMIT 20").bind(sport,hn,hn).all(),env.DB.prepare("SELECT home_name,away_name,home_score,away_score FROM events WHERE sport=? AND status='final' AND (home_name=? OR away_name=?) ORDER BY start_at DESC LIMIT 20").bind(sport,an,an).all()]);
   const summarize=(rows,name)=>{let w=0,l=0,d=0,gf=0,ga=0,n=0;for(const x of rows.results||[]){if(x.home_score==null||x.away_score==null)continue;const isHome=x.home_name===name,forScore=Number(isHome?x.home_score:x.away_score),against=Number(isHome?x.away_score:x.home_score);if(!Number.isFinite(forScore)||!Number.isFinite(against))continue;gf+=forScore;ga+=against;n++;if(forScore>against)w++;else if(forScore<against)l++;else d++;}return{n,w,l,d,gf:n?gf/n:0,ga:n?ga/n:0,rate:n?(w+.5*d+3)/(n+6):.5};};
-  const h=summarize(hr,hn),a=summarize(ar,an);if(h.n<3||a.n<3)return {...prediction(home,away,sport),method:"hybrid-form-elo-v2",reason:"Historial propio insuficiente (mínimo 3 partidos por participante); se evita publicar una estimación débil."};
+  const h=summarize(hr,hn),a=summarize(ar,an);if(h.n<3||a.n<3)return {available:false,method:"predictive-context-v2",reason:"Historial insuficiente: se necesitan al menos 3 resultados por participante para publicar una probabilidad fiable."};
   const clamp=x=>Math.max(0,Math.min(1,x));let ph,pa,pd=0,eh=null,ea=null;
   if(sport==="futbol"){
     eh=Math.max(.15,Math.min(4,(h.gf+a.ga)/2));ea=Math.max(.15,Math.min(4,(a.gf+h.ga)/2));const pois=(lam,k)=>Math.exp(-lam)*Math.pow(lam,k)/fact(k);let hw=0,dr=0,aw=0;for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){const p=pois(eh,i)*pois(ea,j);if(i>j)hw+=p;else if(i===j)dr+=p;else aw+=p;}const z=hw+dr+aw;ph=hw/z;pd=dr/z;pa=aw/z;
