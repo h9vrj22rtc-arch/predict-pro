@@ -135,7 +135,7 @@ export default {
   if(u.pathname==="/api/status"){
     if(!env.DB)return Response.json({database:false,ingestion:[]},{status:503});
     const rows=await env.DB.prepare("SELECT sport,MAX(started_at) AS last_started,MAX(completed_at) AS last_completed,SUM(events_seen) AS events_seen,SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END) AS errors,(SELECT r2.error FROM ingestion_runs r2 WHERE r2.sport=ingestion_runs.sport AND r2.error IS NOT NULL ORDER BY r2.started_at DESC LIMIT 1) AS latest_error FROM ingestion_runs GROUP BY sport ORDER BY sport").all();
-    const backfill=await env.DB.prepare("SELECT sport,next_month,updated_at FROM backfill_state ORDER BY sport").all();return Response.json({database:true,ingestion:rows.results||[],backfill:backfill.results||[],schedule:"*/30 * * * *"});
+    const backfill=await env.DB.prepare("SELECT b.sport,b.next_month,b.updated_at,(SELECT COUNT(*) FROM events e WHERE e.sport=b.sport AND e.status='final' AND e.home_score IS NOT NULL AND e.away_score IS NOT NULL) AS historical_finals,(SELECT COUNT(*) FROM events e WHERE e.sport=b.sport) AS total_events FROM backfill_state b ORDER BY b.sport").all();return Response.json({database:true,ingestion:rows.results||[],backfill:backfill.results||[],schedule:"*/30 * * * *",backfillMonthsPerRun:2});
   }
   if(u.pathname==="/api/performance"){
     if(!env.DB)return Response.json({error:"Base de datos no conectada"},{status:503});
