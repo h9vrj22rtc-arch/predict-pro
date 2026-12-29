@@ -85,6 +85,7 @@ async function persistEvent(env,sport,e){
   }
 }
 async function ingestSport(env,sport){
+ await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,error=COALESCE(error,'Ejecución interrumpida: se superó el tiempo máximo de espera.') WHERE sport=? AND completed_at IS NULL AND datetime(started_at)<datetime('now','-10 minutes')").bind(sport).run();
  const run=await env.DB.prepare("INSERT INTO ingestion_runs(sport) VALUES(?)").bind(sport).run(),runId=run.meta?.last_row_id;let count=0;
  try{
   const current=new Date(),currentMonth=current.getUTCFullYear()+String(current.getUTCMonth()+1).padStart(2,"0");
@@ -108,7 +109,7 @@ export default {
   if(u.pathname==="/api/health")return Response.json({ok:true,app:"Predict Pro",database:!!env.DB,sports:Object.keys(SPORTS),timestamp:new Date().toISOString()});
   if(u.pathname==="/api/status"){
     if(!env.DB)return Response.json({database:false,ingestion:[]},{status:503});
-    const rows=await env.DB.prepare("SELECT sport,MAX(started_at) AS last_started,MAX(completed_at) AS last_completed,SUM(events_seen) AS events_seen,SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END) AS errors FROM ingestion_runs GROUP BY sport ORDER BY sport").all();
+    const rows=await env.DB.prepare("SELECT sport,MAX(started_at) AS last_started,MAX(completed_at) AS last_completed,SUM(events_seen) AS events_seen,SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END) AS errors,MAX(error) AS latest_error FROM ingestion_runs GROUP BY sport ORDER BY sport").all();
     const backfill=await env.DB.prepare("SELECT sport,next_month,updated_at FROM backfill_state ORDER BY sport").all();return Response.json({database:true,ingestion:rows.results||[],backfill:backfill.results||[],schedule:"*/30 * * * *"});
   }
   if(u.pathname==="/api/performance"){
