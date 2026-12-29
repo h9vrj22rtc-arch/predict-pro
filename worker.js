@@ -24,8 +24,11 @@ async function fetchSportEvents(sport,month=null){
       return (data.events||[]).map(e=>({...e,leagueName,leaguePath:path}));
     }));
     const events=results.flatMap(x=>x.status==="fulfilled"?x.value:[]);
-    if(!events.length&&results.every(x=>x.status==="rejected"))throw Error("No se pudo consultar ninguna competición de fútbol");
-    return {events,leagueName:"Fútbol · Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 y Champions League",failedLeagues:results.filter(x=>x.status==="rejected").length};
+    const failed=results.filter(x=>x.status==="rejected").length;
+    // En el backfill mensual no avanzar si falta una competición: se reintenta
+    // el mismo mes en el siguiente ciclo y no se pierde cobertura silenciosamente.
+    if(!events.length||month&&failed)throw Error("Fútbol: "+failed+" competiciones no disponibles; se reintentará el mismo mes.");
+    return {events,leagueName:"Fútbol · Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 y Champions League",failedLeagues:failed};
   }
   if(sport==="tenis"){
     const tours=["atp","wta"];
