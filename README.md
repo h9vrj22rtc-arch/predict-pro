@@ -1,41 +1,50 @@
 # Predict Pro
 
-Plataforma deportiva responsive con calendarios, resultados, historial y transparencia estadística. Desplegada en Cloudflare Workers.
+Plataforma deportiva responsive con calendarios, resultados, histórico, estadísticas y predicciones experimentales. Desplegada en Cloudflare Workers con almacenamiento D1 en la UE.
 
 ## Funcionalidades
-- Calendario y resultados para fútbol, baloncesto, tenis ATP/WTA, NFL, hockey NHL y béisbol MLB. El tenis combina los marcadores ATP y WTA y muestra el nombre de cada torneo.
+- Calendario y resultados de fútbol (Premier League), NBA, tenis ATP/WTA, NFL, NHL y MLB.
 - Búsqueda por equipos, jugadores y competición.
 - Actualización manual y recopilación programada cada 30 minutos.
-- Historial propio en Cloudflare D1 (jurisdicción UE).
-- Predicciones experimentales guardadas una sola vez antes del comienzo.
-- Evaluación retrospectiva con Brier Score y error absoluto medio, únicamente cuando hay resultado confirmado.
-- Panel de estado de ingestas, histórico y metodología.
+- Importación histórica progresiva por meses desde enero de 2024.
+- Resúmenes de partidos y estadísticas detalladas cuando ESPN los proporciona.
+- Predicciones experimentales guardadas una sola vez antes del comienzo; no se generan pronósticos retrospectivos.
+- Evaluación retrospectiva únicamente contra resultados confirmados y predicciones previas.
+- Panel de estado de ingestas, histórico, estadísticas y metodología.
 - Observabilidad de logs y trazas activada.
 
 ## API
 - `GET /api/health`
 - `GET /api/events?sport=futbol` (futbol, baloncesto, tenis, nfl, hockey, beisbol)
+- `GET /api/event?sport=futbol&id=EVENT_ID`
 - `GET /api/model-info`
 - `GET /api/status`
-- `GET /api/history?days=30` (1–90 días, máximo 500 eventos)
+- `GET /api/history?days=30&sport=futbol` (1–3650 días, máximo 500 eventos)
+- `GET /api/stats?sport=futbol&team=...`
+- `GET /api/team-stats?sport=futbol&team=...`
 - `GET /api/performance`
 
 ## Fuentes
-Los deportes de equipo utilizan ESPN Scoreboard API. El tenis combina los marcadores ATP y WTA de ESPN y normaliza los partidos que vienen agrupados dentro de torneos. La disponibilidad, cobertura y estructura de la fuente pueden cambiar; no existe SLA de la API pública.
+Los deportes de equipo utilizan ESPN Scoreboard API. El tenis combina los marcadores ATP y WTA de ESPN y normaliza los partidos agrupados dentro de torneos. La API pública no ofrece SLA; su disponibilidad, cobertura y estructura pueden cambiar. Las peticiones de ingesta tienen tiempos máximos y los errores se registran para diagnóstico.
 
-## Almacenamiento y evaluación
+## Almacenamiento
 La base D1 `predict-pro-data` contiene:
 - `events`: eventos, participantes, resultados y estado.
 - `predictions`: predicciones versionadas por evento.
-- `model_evaluations`: Brier score y resultado real.
-- `ingestion_runs`: auditoría de ejecuciones de ingesta.
+- `event_stats`: resúmenes de partido recuperados de ESPN.
+- `model_evaluations`: métricas retrospectivas.
+- `ingestion_runs`: auditoría de ejecuciones y errores.
+- `backfill_state`: avance mensual de la importación histórica.
 
-La ingesta programada se ejecuta cada 30 minutos. Las consultas en vivo también actualizan el histórico. Una predicción se almacena de forma inmutable solo si el evento aún no ha comenzado. Los resultados se evalúan contra predicciones previas; no se crean pronósticos retrospectivos para eventos terminados.
+La ingesta programada se ejecuta cada 30 minutos. Las consultas de calendario también actualizan el histórico. El backfill procesa un mes por deporte en cada ejecución y avanza progresivamente. Los resultados se evalúan solo contra predicciones que ya existían antes del comienzo.
 
-## Modelo actual: baseline-records-v1
-En baloncesto, NFL, hockey y béisbol usa registros de victorias/derrotas suavizados hacia 50 %, transformación logística tipo Elo y una ventaja local fija. En NFL los empates cuentan como media victoria. No se genera un modelo de tenis hasta disponer de rankings y variables de superficie; tampoco se fuerza un 1X2 simplista en fútbol.
+## Modelo actual: predictive-context-v2
+- Fútbol: estimación 1X2 con distribución de Poisson a partir de promedios ofensivos y defensivos recientes.
+- Otros deportes de equipo: estimación binaria suavizada a partir de forma, balance de anotación y ventaja local fija.
+- Mínimo de tres resultados finalizados por participante para publicar una estimación.
+- Tenis: no se publica todavía un pronóstico; necesita un modelo validado que incorpore ranking, superficie y formato.
 
-**Limitaciones:** modelo experimental, no validado ni apto para prometer rentabilidad. No incorpora lesiones, alineaciones, descanso, viajes, superficie, forma reciente, fuerza de calendario, cuotas ni movimientos de mercado. La muestra no equivale a confianza estadística. Brier Score y MAE son métricas descriptivas; necesitan una muestra amplia y evaluación independiente.
+**Limitaciones:** modelo experimental, no validado como sistema de apuestas ni apto para prometer rentabilidad. No incorpora lesiones, alineaciones, descanso, viajes, superficie, fuerza del calendario ni cuotas en tiempo real. Las probabilidades no equivalen a confianza estadística. Brier Score y MAE son métricas descriptivas y necesitan una muestra amplia, calibración y evaluación independiente.
 
 ## Estado comercial
 No hay cuentas de usuario, pagos ni anuncios activos. Se mantienen fuera del alcance hasta completar primero fiabilidad, datos y validación.
