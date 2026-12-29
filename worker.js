@@ -133,6 +133,14 @@ async function ingestSport(env,sport){
     }
     const live=await fetchSportEvents(sport);
     for(const e of live.events){await persistEvent(env,sport,e);count++;}
+    // Reconciliación diaria: vuelve a consultar los últimos 3 días para recuperar
+    // partidos que ESPN publicó tarde o que no llegaron en la ejecución anterior.
+    for(let offset=1;offset<=3;offset++){
+      const day=new Date(Date.UTC(current.getUTCFullYear(),current.getUTCMonth(),current.getUTCDate()-offset));
+      const dateKey=day.getUTCFullYear()+String(day.getUTCMonth()+1).padStart(2,"0")+String(day.getUTCDate()).padStart(2,"0");
+      const daily=await fetchSportEvents(sport,dateKey);
+      for(const e of daily.events){await persistEvent(env,sport,e);count++;}
+    }
     const pending=await env.DB.prepare("SELECT event_id FROM events WHERE sport=? AND status='final' AND ((sport='tenis' AND (home_score IS NULL OR away_score IS NULL)) OR event_id NOT IN (SELECT event_id FROM event_stats WHERE sport=?)) ORDER BY start_at DESC LIMIT 2").bind(sport,sport).all();
     for(const row of pending.results||[])await storeEventSummary(env,sport,row.event_id);
     await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,events_seen=?,predictions_saved=(SELECT COUNT(*) FROM predictions WHERE created_at >= (SELECT started_at FROM ingestion_runs WHERE id=?) AND sport=?) WHERE id=?").bind(count,runId,sport,runId).run();
@@ -172,9 +180,14 @@ export default {
   }
   if(u.pathname==="/api/history"){
     if(!env.DB)return Response.json({error:"Base de datos no conectada"},{status:503});
-    const days=Math.max(1,Math.min(3650,Number(u.searchParams.get("days")||30))),sport=u.searchParams.get("sport");
-    const rows=await env.DB.prepare("SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.status='final' AND e.home_score IS NOT NULL AND e.away_score IS NOT NULL AND datetime(e.start_at)>=datetime('now',?) AND datetime(e.start_at)<=CURRENT_TIMESTAMP AND (? IS NULL OR e.sport=?) ORDER BY e.start_at DESC LIMIT 500").bind("-"+days+" days",sport,sport).all();
-    return Response.json({days,events:rows.results||[]});
+    const days=Math.max(1,Math.min(3650,Number(u.searchParams.get("days")||30))),sport=u.searchParams.get("sport"),date=u.searchParams.get("date");
+    if(sport&&!SPORTS[sport])return Response.json({error:"Deporte no válido"},{status:400});
+    if(date&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return Response.json({error:"Fecha no válida. Usa YYYY-MM-DD."},{status:400});
+    const base="SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.status='final' AND e.home_score IS NOT NULL AND e.away_score IS NOT NULL";
+    const rows=date
+      ? await env.DB.prepare(base+" AND date(e.start_at)=date(?) AND (? IS NULL OR e.sport=?) ORDER BY e.start_at DESC LIMIT 500").bind(date,sport,sport).all()
+      : await env.DB.prepare(base+" AND datetime(e.start_at)>=datetime('now',?) AND datetime(e.start_at)<=CURRENT_TIMESTAMP AND (? IS NULL OR e.sport=?) ORDER BY e.start_at DESC LIMIT 500").bind("-"+days+" days",sport,sport).all();
+    return Response.json({days,date:date||null,events:rows.results||[],note:"El histórico se alimenta con backfill mensual y reconciliación diaria de los últimos 3 días."});
   }
   if(u.pathname==="/api/events"){
     const sport=u.searchParams.get("sport")||"futbol";
