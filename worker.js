@@ -30,7 +30,7 @@ $("#games").onclick=e=>{const card=e.target.closest("[data-event-id]");if(card)o
 </script></body></html>`;
 async function fetchSportEvents(sport,month=null){
   if(sport==="futbol"){
-    const leagues=["soccer/eng.1","soccer/esp.1","soccer/ger.1","soccer/ita.1","soccer/fra.1","soccer/uefa.champions"];
+    const leagues=["soccer/eng.1","soccer/esp.1","soccer/ger.1","soccer/ita.1","soccer/fra.1","soccer/uefa.champions","soccer/uefa.europa","soccer/ned.1","soccer/por.1","soccer/usa.1","soccer/mex.1","soccer/ksa.1","soccer/bra.1","soccer/arg.1","soccer/conmebol.libertadores"];
     const results=await Promise.allSettled(leagues.map(async path=>{
       const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+path+"/scoreboard"+(month?"?dates="+month+"&limit=500":"?limit=500"),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true},signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw Error(path+" ESPN "+r.status);
@@ -183,7 +183,7 @@ export default {
   if(u.pathname==="/api/standings"){
     const sport=u.searchParams.get("sport")||"futbol";
     if(!SPORTS[sport])return Response.json({error:"Deporte no válido"},{status:400});
-    const leagues=sport==="futbol"?["eng.1","esp.1","ger.1","ita.1","fra.1","uefa.champions"]:{baloncesto:["nba"],nfl:["nfl"],hockey:["nhl"],beisbol:["mlb"]}[sport]||[];
+    const leagues=sport==="futbol"?["eng.1","esp.1","ger.1","ita.1","fra.1","uefa.champions","uefa.europa","ned.1","por.1","usa.1","mex.1","ksa.1","bra.1","arg.1","conmebol.libertadores"]:{baloncesto:["nba"],nfl:["nfl"],hockey:["nhl"],beisbol:["mlb"]}[sport]||[];
     if(!leagues.length)return Response.json({sport,groups:[],supported:false,note:"ESPN no ofrece una clasificación equivalente para este deporte en esta integración."});
     const results=await Promise.allSettled(leagues.map(async league=>{
       const r=await fetch("https://site.api.espn.com/apis/v2/sports/"+(sport==="futbol"?"soccer":sport==="baloncesto"?"basketball":sport==="nfl"?"football":sport==="hockey"?"hockey":"baseball")+"/"+league+"/standings?level=3",{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:300,cacheEverything:true},signal:AbortSignal.timeout(12000)});
