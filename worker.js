@@ -20,7 +20,7 @@ async function fetchSportEvents(sport,month=null){
   if(sport==="tenis"){
     const tours=["atp","wta"];
     const results=await Promise.allSettled(tours.map(async tour=>{
-      const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/tennis/"+tour+"/scoreboard"+(month?"?dates="+month+"&limit=500":"?limit=500"),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true}});
+      const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/tennis/"+tour+"/scoreboard"+(month?"?dates="+month+"&limit=500":"?limit=500"),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true},signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw Error(tour.toUpperCase()+" ESPN "+r.status);
       const data=await r.json(),matches=[];
       for(const tournament of data.events||[]){
@@ -38,7 +38,7 @@ async function fetchSportEvents(sport,month=null){
     if(!events.length && results.every(x=>x.status==="rejected"))throw Error("No se pudo consultar ATP ni WTA");
     return {events,leagueName:"Tenis ATP / WTA"};
   }
-  const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+SPORTS[sport]+"/scoreboard"+(month?"?dates="+month+"&limit=500":"?limit=500"),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true}});
+  const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+SPORTS[sport]+"/scoreboard"+(month?"?dates="+month+"&limit=500":"?limit=500"),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true},signal:AbortSignal.timeout(15000)});
   if(!r.ok)throw Error("ESPN "+r.status);
   const data=await r.json();
   return {events:data.events||[],leagueName:data.leagues?.[0]?.name||NAMES[sport]};
@@ -58,7 +58,7 @@ async function smartPrediction(env,sport,event,home,away){
   return{available:true,method:"predictive-context-v2",home:Math.round(ph*1000)/10,away:Math.round(pa*1000)/10,draw:Math.round(pd*1000)/10,expectedHomeScore:eh==null?null:Math.round(eh*100)/100,expectedAwayScore:ea==null?null:Math.round(ea*100)/100,sampleSize:Math.min(h.n,a.n),confidence,homeRecord:h.w+"V-"+h.d+"E-"+h.l+"D",awayRecord:a.w+"V-"+a.d+"E-"+a.l+"D",rationale:"Forma reciente (hasta 20 partidos), balance ofensivo/defensivo y suavizado estadístico. No se incorporan alineaciones, lesiones ni contexto externo en tiempo real.",disclaimer:"Estimación experimental propia de Predict Pro, no una respuesta directa de ChatGPT ni una garantía de resultado."};
 }
 function fact(n){let x=1;for(let i=2;i<=n;i++)x*=i;return x;}
-async function storeEventSummary(env,sport,eventId){try{const path=SPORTS[sport];if(!path||sport==="tenis")return;const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+path+"/summary?event="+encodeURIComponent(eventId),{headers:{Accept:"application/json"},cf:{cacheTtl:3600,cacheEverything:true}});if(!r.ok)return;const data=await r.json();const payload={boxscore:data.boxscore||null,leaders:data.leaders||null,playsCount:Array.isArray(data.plays)?data.plays.length:0,scoringPlays:data.scoringPlays||null,gameInfo:data.gameInfo||null,standings:data.standings||null,keyEvents:data.keyEvents||null};await env.DB.prepare("INSERT INTO event_stats(sport,event_id,stats_json,fetched_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(sport,event_id) DO UPDATE SET stats_json=excluded.stats_json,fetched_at=CURRENT_TIMESTAMP").bind(sport,String(eventId),JSON.stringify(payload)).run();}catch(e){}}
+async function storeEventSummary(env,sport,eventId){try{const path=SPORTS[sport];if(!path||sport==="tenis")return;const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+path+"/summary?event="+encodeURIComponent(eventId),{headers:{Accept:"application/json"},cf:{cacheTtl:3600,cacheEverything:true},signal:AbortSignal.timeout(12000)});if(!r.ok)return;const data=await r.json();const payload={boxscore:data.boxscore||null,leaders:data.leaders||null,playsCount:Array.isArray(data.plays)?data.plays.length:0,scoringPlays:data.scoringPlays||null,gameInfo:data.gameInfo||null,standings:data.standings||null,keyEvents:data.keyEvents||null};await env.DB.prepare("INSERT INTO event_stats(sport,event_id,stats_json,fetched_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(sport,event_id) DO UPDATE SET stats_json=excluded.stats_json,fetched_at=CURRENT_TIMESTAMP").bind(sport,String(eventId),JSON.stringify(payload)).run();}catch(e){console.warn("Predict Pro summary fetch failed",sport,String(e?.message||e));}}
 
 async function persistEvent(env,sport,e){
   if(!env.DB)return;
