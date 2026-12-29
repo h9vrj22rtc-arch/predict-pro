@@ -133,7 +133,7 @@ async function ingestSport(env,sport){
     }
     const live=await fetchSportEvents(sport);
     for(const e of live.events){await persistEvent(env,sport,e);count++;}
-    const pending=await env.DB.prepare("SELECT event_id FROM events WHERE sport=? AND status='final' AND event_id NOT IN (SELECT event_id FROM event_stats WHERE sport=?) ORDER BY start_at DESC LIMIT 2").bind(sport,sport).all();
+    const pending=await env.DB.prepare("SELECT event_id FROM events WHERE sport=? AND status='final' AND ((sport='tenis' AND (home_score IS NULL OR away_score IS NULL)) OR event_id NOT IN (SELECT event_id FROM event_stats WHERE sport=?)) ORDER BY start_at DESC LIMIT 2").bind(sport,sport).all();
     for(const row of pending.results||[])await storeEventSummary(env,sport,row.event_id);
     await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,events_seen=?,predictions_saved=(SELECT COUNT(*) FROM predictions WHERE created_at >= (SELECT started_at FROM ingestion_runs WHERE id=?) AND sport=?) WHERE id=?").bind(count,runId,sport,runId).run();
     return {events:count,months:monthsProcessed,nextMonth:month};
