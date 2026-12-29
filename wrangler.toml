@@ -1,3 +1,11 @@
 name = "predict-pro"
 main = "worker.js"
 compatibility_date = "2026-12-29"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "predict-pro-data"
+database_id = "d1f08fc2-a102-4bed-9849-3a3d442d7292"
+
+[triggers]
+crons = ["*/30 * * * *"]
