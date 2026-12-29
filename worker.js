@@ -7,11 +7,11 @@ const PAGE=`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="vie
 </style><body><header class="shell"><div class="brand">◈ PREDICT <span>PRO</span></div><button id="refresh">↻ Actualizar</button></header><main class="shell"><section class="hero"><div class="eyebrow">SPORTS INTELLIGENCE PLATFORM</div><h1>Decisiones deportivas<br><span class="green">con más contexto.</span></h1><p class="muted">Partidos, datos y análisis en un solo lugar. Información deportiva verificable, con transparencia en cada resultado.</p></section><section class="metrics"><div class="metric"><small>Eventos disponibles</small><b id="count">—</b></div><div class="metric"><small>Pronósticos calculables</small><b id="modelCount">—</b></div><div class="metric"><small>Eventos históricos</small><b id="historyCount">—</b></div></section><h2>Explora los deportes <small class="muted" id="updated"></small></h2><nav class="sports" id="sports"><button class="sport active" data-sport="futbol">⚽ Fútbol</button><button class="sport" data-sport="baloncesto">🏀 Baloncesto</button><button class="sport" data-sport="tenis">🎾 Tenis</button><button class="sport" data-sport="nfl">🏈 NFL</button><button class="sport" data-sport="hockey">🏒 Hockey</button><button class="sport" data-sport="beisbol">⚾ Béisbol</button></nav><div class="toolbar"><b id="sportTitle">Fútbol · calendario y resultados</b><input id="search" class="search" placeholder="Buscar equipo o competición…"></div><section id="games" class="games"><div class="loading">Consultando fuentes deportivas…</div></section><section class="metric" style="margin:22px 0"><div class="eyebrow">DATOS Y METODOLOGÍA</div><h3>Información antes que promesas.</h3><p class="muted">Calendarios y resultados proceden de ESPN. Las estimaciones solo se muestran antes del inicio y cuando existen registros comparables. Los modelos están en fase experimental y no garantizan resultados.</p><p class="muted" id="sourceStatus">Comprobando estado de las fuentes…</p></section><section class="metric" style="margin:22px 0"><div class="eyebrow">TRANSPARENCIA DEL MODELO</div><h3 id="modelStatus">Reuniendo datos históricos</h3><p class="muted" id="modelSummary">Las métricas aparecerán cuando existan pronósticos registrados antes de los partidos y resultados confirmados. No se mostrarán estadísticas sin muestra.</p><div id="modelMetrics" class="muted"></div></section><p class="disclaimer">Información deportiva con fines informativos. No garantiza resultados ni beneficios. Solo para mayores de 18 años. Practica el juego responsable.</p></main><footer class="shell">© 2026 Predict Pro · Fuente de eventos: ESPN Scoreboard API · Datos sujetos a disponibilidad.</footer><script>
 const names={futbol:"Fútbol",baloncesto:"Baloncesto",tenis:"Tenis",nfl:"NFL",hockey:"Hockey",beisbol:"Béisbol"};let current="futbol",events=[];const $=s=>document.querySelector(s);const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));function initials(s){return(s||"?").split(/\\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()}function render(){const q=$("#search").value.toLowerCase(),list=events.filter(x=>(x.home+" "+x.away+" "+x.competition).toLowerCase().includes(q));$("#count").textContent=events.length;$("#modelCount").textContent=list.filter(x=>x.prediction?.available).length+" / "+list.length;$("#games").innerHTML=list.length?list.map(x=>'<article class="game"><div class="gamehead"><span>'+esc(x.competition)+'</span><span class="'+(x.live?"status":"")+'">'+(x.completed?"FINAL":x.live?"EN DIRECTO":"PRÓXIMO")+'</span></div><div class="teams"><div class="team"><div class="initial">'+esc(initials(x.home))+'</div>'+esc(x.home)+'</div><div class="score">'+(x.completed||x.live?esc(x.homeScore??"–")+" : "+esc(x.awayScore??"–"):"VS")+'</div><div class="team"><div class="initial">'+esc(initials(x.away))+'</div>'+esc(x.away)+'</div></div><div class="gamefoot"><span>'+new Date(x.date).toLocaleString("es-ES",{weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})+'</span><span>'+(x.prediction?.available?"MODELO EXPERIMENTAL":"SIN DATOS SUFICIENTES")+'</span></div>'+(x.prediction?.available?'<div class="prediction"><b>Probabilidad estimada · modelo base</b><div class="probbar"><span style="width:'+x.prediction.home+'%"></span></div><div class="probnums"><span>'+x.prediction.home+'% '+esc(x.home)+'</span><span>'+x.prediction.away+'% '+esc(x.away)+'</span></div><small>Muestra mínima: '+x.prediction.sampleSize+' partidos · Registros: '+esc(x.prediction.homeRecord)+' / '+esc(x.prediction.awayRecord)+'</small><p class="muted">'+esc(x.prediction.disclaimer)+'</p></div>':'<div class="prediction muted">'+esc(x.prediction?.reason||"Modelo no disponible.")+'</div>')+'</article>').join(""):'<div class="empty">No hay eventos disponibles para este filtro ahora mismo.</div>'}async function load(s=current){current=s;$("#sportTitle").textContent=names[s]+" · calendario y resultados";document.querySelectorAll(".sport").forEach(b=>b.classList.toggle("active",b.dataset.sport===s));$("#games").innerHTML='<div class="loading">Cargando eventos…</div>';try{const r=await fetch("/api/events?sport="+s),j=await r.json();if(!r.ok)throw Error(j.error);events=j.events||[];$("#updated").textContent="Actualizado "+new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});render()}catch(e){events=[];$("#count").textContent="—";$("#updated").textContent="Fuente no disponible";$("#games").innerHTML='<div class="empty">No se pudo consultar la fuente deportiva. Inténtalo más tarde.</div>'}}$("#sports").onclick=e=>{const b=e.target.closest("[data-sport]");if(b)load(b.dataset.sport)};$("#refresh").onclick=()=>load();$("#search").oninput=render;async function loadStats(){try{const [r,sr]=await Promise.all([fetch("/api/performance"),fetch("/api/status")]),j=await r.json(),st=await sr.json();$("#historyCount").textContent=j.historicalEvents??"—";const rows=j.metrics||[],evaluated=rows.reduce((n,x)=>n+Number(x.evaluated||0),0);$("#historyCount").title=evaluated+" partidos evaluados";if(evaluated){$("#modelStatus").textContent=evaluated+" partidos evaluados";$("#modelSummary").textContent="Métricas calculadas sobre pronósticos guardados antes del inicio. Brier Score: menor es mejor." ;$("#modelMetrics").textContent=rows.map(x=>names[x.sport]+": "+x.evaluated+" evaluaciones · Brier "+x.brier_score+" · MAE "+x.mean_absolute_error).join(" | ")}else{$("#modelStatus").textContent="Aún sin muestra evaluable";$("#modelSummary").textContent="No se publican porcentajes de acierto hasta disponer de suficientes pronósticos previos y resultados verificados."}const runs=st.ingestion||[];$("#sourceStatus").textContent=runs.length?"Última ingesta registrada: "+runs.map(x=>names[x.sport]+(x.last_completed?" · "+new Date(x.last_completed+"Z").toLocaleString("es-ES"):" · pendiente")).join(" | "):"La primera ejecución automática aún no ha dejado registros. Frecuencia programada: cada 30 minutos."}catch(e){$("#historyCount").textContent="—";$("#modelStatus").textContent="Métricas temporalmente no disponibles";$("#sourceStatus").textContent="Estado de ingesta no disponible"}}load();loadStats();
 </script></body></html>`;
-async function fetchSportEvents(sport){
+async function fetchSportEvents(sport,month=null){
   if(sport==="tenis"){
     const tours=["atp","wta"];
     const results=await Promise.allSettled(tours.map(async tour=>{
-      const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/tennis/"+tour+"/scoreboard",{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:90,cacheEverything:true}});
+      const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/tennis/"+tour+"/scoreboard"+(month?"?dates="+month:""),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true}});
       if(!r.ok)throw Error(tour.toUpperCase()+" ESPN "+r.status);
       const data=await r.json(),matches=[];
       for(const tournament of data.events||[]){
@@ -29,11 +29,28 @@ async function fetchSportEvents(sport){
     if(!events.length && results.every(x=>x.status==="rejected"))throw Error("No se pudo consultar ATP ni WTA");
     return {events,leagueName:"Tenis ATP / WTA"};
   }
-  const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+SPORTS[sport]+"/scoreboard",{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:90,cacheEverything:true}});
+  const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+SPORTS[sport]+"/scoreboard"+(month?"?dates="+month:""),{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:month?86400:90,cacheEverything:true}});
   if(!r.ok)throw Error("ESPN "+r.status);
   const data=await r.json();
   return {events:data.events||[],leagueName:data.leagues?.[0]?.name||NAMES[sport]};
 }
+
+async function smartPrediction(env,sport,event,home,away){
+  const hn=home.team?.displayName||home.team?.name||home.athlete?.displayName||home.displayName||"",an=away.team?.displayName||away.team?.name||away.athlete?.displayName||away.displayName||"";
+  if(!hn||!an||!env.DB)return prediction(home,away,sport);
+  const [hr,ar]=await Promise.all([env.DB.prepare("SELECT home_name,away_name,home_score,away_score FROM events WHERE sport=? AND status='final' AND (home_name=? OR away_name=?) ORDER BY start_at DESC LIMIT 20").bind(sport,hn,hn).all(),env.DB.prepare("SELECT home_name,away_name,home_score,away_score FROM events WHERE sport=? AND status='final' AND (home_name=? OR away_name=?) ORDER BY start_at DESC LIMIT 20").bind(sport,an,an).all()]);
+  const summarize=(rows,name)=>{let w=0,l=0,d=0,gf=0,ga=0,n=0;for(const x of rows.results||[]){if(x.home_score==null||x.away_score==null)continue;const isHome=x.home_name===name,forScore=Number(isHome?x.home_score:x.away_score),against=Number(isHome?x.away_score:x.home_score);if(!Number.isFinite(forScore)||!Number.isFinite(against))continue;gf+=forScore;ga+=against;n++;if(forScore>against)w++;else if(forScore<against)l++;else d++;}return{n,w,l,d,gf:n?gf/n:0,ga:n?ga/n:0,rate:n?(w+.5*d+3)/(n+6):.5};};
+  const h=summarize(hr,hn),a=summarize(ar,an);if(h.n<3||a.n<3)return {...prediction(home,away,sport),method:"hybrid-form-elo-v2",reason:"Historial propio insuficiente (mínimo 3 partidos por participante); se evita publicar una estimación débil."};
+  const clamp=x=>Math.max(0,Math.min(1,x));let ph,pa,pd=0,eh=null,ea=null;
+  if(sport==="futbol"){
+    eh=Math.max(.15,Math.min(4,(h.gf+a.ga)/2));ea=Math.max(.15,Math.min(4,(a.gf+h.ga)/2));const pois=(lam,k)=>Math.exp(-lam)*Math.pow(lam,k)/fact(k);let hw=0,dr=0,aw=0;for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){const p=pois(eh,i)*pois(ea,j);if(i>j)hw+=p;else if(i===j)dr+=p;else aw+=p;}const z=hw+dr+aw;ph=hw/z;pd=dr/z;pa=aw/z;
+  }else{const form=(h.rate-a.rate)*1.25,scoring=((h.gf-h.ga)-(a.gf-a.ga))*.045;const diff=Math.max(-2.2,Math.min(2.2,form+scoring+(sport==="tenis"?0:.18)));ph=clamp(1/(1+Math.exp(-diff)));pa=1-ph;}
+  const confidence=h.n>=12&&a.n>=12?"media-alta":h.n>=6&&a.n>=6?"media":"baja";
+  return{available:true,method:"predictive-context-v2",home:Math.round(ph*1000)/10,away:Math.round(pa*1000)/10,draw:Math.round(pd*1000)/10,expectedHomeScore:eh==null?null:Math.round(eh*100)/100,expectedAwayScore:ea==null?null:Math.round(ea*100)/100,sampleSize:Math.min(h.n,a.n),confidence,homeRecord:h.w+"V-"+h.d+"E-"+h.l+"D",awayRecord:a.w+"V-"+a.d+"E-"+a.l+"D",rationale:"Forma reciente (hasta 20 partidos), balance ofensivo/defensivo y suavizado estadístico. No se incorporan alineaciones, lesiones ni contexto externo en tiempo real.",disclaimer:"Estimación experimental propia de Predict Pro, no una respuesta directa de ChatGPT ni una garantía de resultado."};
+}
+function fact(n){let x=1;for(let i=2;i<=n;i++)x*=i;return x;}
+async function storeEventSummary(env,sport,eventId){try{const path=SPORTS[sport];if(!path||sport==="tenis")return;const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+path+"/summary?event="+encodeURIComponent(eventId),{headers:{Accept:"application/json"},cf:{cacheTtl:3600,cacheEverything:true}});if(!r.ok)return;const data=await r.json();const payload={boxscore:data.boxscore||null,leaders:data.leaders||null,playsCount:Array.isArray(data.plays)?data.plays.length:0,scoringPlays:data.scoringPlays||null,gameInfo:data.gameInfo||null,standings:data.standings||null,keyEvents:data.keyEvents||null};await env.DB.prepare("INSERT INTO event_stats(sport,event_id,stats_json,fetched_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(sport,event_id) DO UPDATE SET stats_json=excluded.stats_json,fetched_at=CURRENT_TIMESTAMP").bind(sport,String(eventId),JSON.stringify(payload)).run();}catch(e){}}
+
 async function persistEvent(env,sport,e){
   if(!env.DB)return;
   const c=e.competitions?.[0]||{},a=c.competitors||[],h=a.find(x=>x.homeAway==="home")||a[0]||{},v=a.find(x=>x.homeAway==="away")||a[1]||{},st=c.status?.type||e.status?.type||{};
@@ -45,10 +62,10 @@ async function persistEvent(env,sport,e){
   const startsAt=Date.parse(e.date||"");
   const isFuture=status==="scheduled" && Number.isFinite(startsAt) && startsAt>Date.now();
   if(isFuture){
-    const p=prediction(h,v,sport);
+    const p=await smartPrediction(env,sport,e,h,v);
     if(p.available){
-      await env.DB.prepare("INSERT OR IGNORE INTO predictions(sport,event_id,model_version,home_probability,away_probability,sample_size,home_record,away_record) VALUES(?,?,?,?,?,?,?,?)")
-        .bind(sport,String(e.id),p.method,p.home/100,p.away/100,p.sampleSize,p.homeRecord,p.awayRecord).run();
+      await env.DB.prepare("INSERT OR IGNORE INTO predictions(sport,event_id,model_version,home_probability,away_probability,sample_size,home_record,away_record,draw_probability,expected_home_score,expected_away_score,confidence,rationale,features_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(sport,String(e.id),p.method,p.home/100,p.away/100,p.sampleSize,p.homeRecord,p.awayRecord,(p.draw||0)/100,p.expectedHomeScore,p.expectedAwayScore,p.confidence||"baja",p.rationale||p.disclaimer||"",JSON.stringify(p)).run();
     }
   }
   // Solo evaluar predicciones que ya existían antes del resultado final.
@@ -59,17 +76,21 @@ async function persistEvent(env,sport,e){
   }
 }
 async function ingestSport(env,sport){
-  const run=await env.DB.prepare("INSERT INTO ingestion_runs(sport) VALUES(?)").bind(sport).run();
-  const runId=run.meta?.last_row_id;
-  try{
-    const board=await fetchSportEvents(sport),events=board.events;
-    for(const e of events)await persistEvent(env,sport,e);
-    await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,events_seen=? WHERE id=?").bind(events.length,runId).run();
-    return events.length;
-  }catch(e){
-    await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,error=? WHERE id=?").bind(String(e.message||e).slice(0,500),runId).run();
-    throw e;
+ const run=await env.DB.prepare("INSERT INTO ingestion_runs(sport) VALUES(?)").bind(sport).run(),runId=run.meta?.last_row_id;let count=0;
+ try{
+  const current=new Date(),currentMonth=current.getUTCFullYear()+String(current.getUTCMonth()+1).padStart(2,"0");
+  const state=await env.DB.prepare("SELECT next_month FROM backfill_state WHERE sport=?").bind(sport).first();
+  const month=state?.next_month||"202401";
+  if(month<=currentMonth){
+   const board=await fetchSportEvents(sport,month);for(const e of board.events){await persistEvent(env,sport,e);count++;}
+   const nextDate=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(4,6)),1));const nextMonth=nextDate.getUTCFullYear()+String(nextDate.getUTCMonth()+1).padStart(2,"0");
+   await env.DB.prepare("INSERT INTO backfill_state(sport,next_month) VALUES(?,?) ON CONFLICT(sport) DO UPDATE SET next_month=excluded.next_month,updated_at=CURRENT_TIMESTAMP").bind(sport,nextMonth).run();
   }
+  const live=await fetchSportEvents(sport);for(const e of live.events){await persistEvent(env,sport,e);count++;}
+  const pending=await env.DB.prepare("SELECT event_id FROM events WHERE sport=? AND status='final' AND event_id NOT IN (SELECT event_id FROM event_stats WHERE sport=?) ORDER BY start_at DESC LIMIT 2").bind(sport,sport).all();
+  for(const row of pending.results||[])await storeEventSummary(env,sport,row.event_id);
+  await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,events_seen=?,predictions_saved=(SELECT COUNT(*) FROM predictions WHERE created_at>=started_at AND sport=?) WHERE id=?").bind(count,sport,runId).run();return count;
+ }catch(e){await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,error=? WHERE id=?").bind(String(e.message||e).slice(0,500),runId).run();throw e;}
 }
 export default {
  async fetch(request,env,ctx){
@@ -87,6 +108,15 @@ export default {
     const total=await env.DB.prepare("SELECT COUNT(*) AS events FROM events").first();
     return Response.json({historicalEvents:total?.events||0,metrics:rows.results||[],note:"Las métricas solo se calculan con partidos finalizados y resultados confirmados. Brier score: menor es mejor."});
   }
+  if(u.pathname==="/api/stats"){
+   if(!env.DB)return Response.json({error:"Base de datos no conectada"},{status:503});
+   const sport=u.searchParams.get("sport"),team=u.searchParams.get("team");if(sport&&!SPORTS[sport])return Response.json({error:"Deporte no válido"},{status:400});
+   const where=sport?"WHERE sport=?":"",q=team?" AND (home_name LIKE ? OR away_name LIKE ?)":"";const stmt=env.DB.prepare("SELECT sport,COUNT(*) AS matches,SUM(CASE WHEN home_score>away_score THEN 1 ELSE 0 END) AS home_wins,SUM(CASE WHEN home_score<away_score THEN 1 ELSE 0 END) AS away_wins,SUM(CASE WHEN home_score=away_score THEN 1 ELSE 0 END) AS draws,ROUND(AVG(home_score),2) AS avg_home_score,ROUND(AVG(away_score),2) AS avg_away_score FROM events "+where+(team?(sport?q:"WHERE 1=1")+q:"")+" AND status='final' AND home_score IS NOT NULL AND away_score IS NOT NULL GROUP BY sport");
+   const params=[];if(sport)params.push(sport);if(team)params.push("%"+team+"%","%"+team+"%");const result=await stmt.bind(...params).all();const counts=await env.DB.prepare("SELECT sport,COUNT(*) AS enriched FROM event_stats GROUP BY sport").all();return Response.json({scope:team||"all",statistics:result.results||[],enrichedEvents:counts.results||[],note:"Estadísticas calculadas sobre resultados históricos importados. Cobertura depende de ESPN y del avance de la importación."});
+  }
+  if(u.pathname==="/api/event"){
+   const sport=u.searchParams.get("sport"),id=u.searchParams.get("id");if(!SPORTS[sport]||!id)return Response.json({error:"Indica sport e id"},{status:400});const event=await env.DB.prepare("SELECT * FROM events WHERE sport=? AND event_id=?").bind(sport,id).first();const stats=await env.DB.prepare("SELECT stats_json,fetched_at FROM event_stats WHERE sport=? AND event_id=?").bind(sport,id).first();const pred=await env.DB.prepare("SELECT * FROM predictions WHERE sport=? AND event_id=? ORDER BY created_at DESC LIMIT 1").bind(sport,id).first();return Response.json({event,statistics:stats?JSON.parse(stats.stats_json):null,statisticsFetchedAt:stats?.fetched_at||null,prediction:pred});
+  }
   if(u.pathname==="/api/history"){
     if(!env.DB)return Response.json({error:"Base de datos no conectada"},{status:503});
     const days=Math.max(1,Math.min(90,Number(u.searchParams.get("days")||30)));
@@ -99,7 +129,7 @@ export default {
     try{
       const board=await fetchSportEvents(sport),raw=board.events;
       if(env.DB)for(const e of raw)await persistEvent(env,sport,e);
-      const events=raw.map(e=>{const c=e.competitions?.[0]||{},a=c.competitors||[],h=a.find(x=>x.homeAway==="home")||a[0]||{},v=a.find(x=>x.homeAway==="away")||a[1]||{},st=c.status?.type||e.status?.type||{},future=Date.parse(e.date||"")>Date.now()&&st.state!=="in"&&!st.completed;return{id:e.id,competition:e.name||board.leagueName||NAMES[sport],date:e.date,home:h.team?.displayName||h.team?.name||h.athlete?.displayName||h.displayName||"Por determinar",away:v.team?.displayName||v.team?.name||v.athlete?.displayName||v.displayName||"Por determinar",homeScore:h.score??h.linescores?.map(x=>x.displayValue||x.value).join(" ")??null,awayScore:v.score??v.linescores?.map(x=>x.displayValue||x.value).join(" ")??null,live:st.state==="in",completed:st.completed===true,prediction:future?prediction(h,v,sport):{available:false,reason:"Los pronósticos solo se publican antes del inicio del evento."}}});
+      const events=raw.map(e=>{const c=e.competitions?.[0]||{},a=c.competitors||[],h=a.find(x=>x.homeAway==="home")||a[0]||{},v=a.find(x=>x.homeAway==="away")||a[1]||{},st=c.status?.type||e.status?.type||{},future=Date.parse(e.date||"")>Date.now()&&st.state!=="in"&&!st.completed;return{id:e.id,competition:e.name||board.leagueName||NAMES[sport],date:e.date,home:h.team?.displayName||h.team?.name||h.athlete?.displayName||h.displayName||"Por determinar",away:v.team?.displayName||v.team?.name||v.athlete?.displayName||v.displayName||"Por determinar",homeScore:h.score??h.linescores?.map(x=>x.displayValue||x.value).join(" ")??null,awayScore:v.score??v.linescores?.map(x=>x.displayValue||x.value).join(" ")??null,live:st.state==="in",completed:st.completed===true,prediction:future?await smartPrediction(env,sport,e,h,v):{available:false,reason:"Los pronósticos solo se publican antes del inicio del evento."}}});
       return Response.json({sport,events,source:"ESPN",updatedAt:new Date().toISOString()},{headers:{"Cache-Control":"public, max-age=60"}});
     }catch(e){return Response.json({error:"No se pudieron cargar los eventos",detail:e.message},{status:502})}
   }
