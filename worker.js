@@ -87,22 +87,32 @@ async function persistEvent(env,sport,e){
   }
 }
 async function ingestSport(env,sport){
- await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,error=COALESCE(error,'Ejecución interrumpida: se superó el tiempo máximo de espera.') WHERE sport=? AND completed_at IS NULL AND datetime(started_at)<datetime('now','-10 minutes')").bind(sport).run();
- const run=await env.DB.prepare("INSERT INTO ingestion_runs(sport) VALUES(?)").bind(sport).run(),runId=run.meta?.last_row_id;let count=0;
- try{
-  const current=new Date(),currentMonth=current.getUTCFullYear()+String(current.getUTCMonth()+1).padStart(2,"0");
-  const state=await env.DB.prepare("SELECT next_month FROM backfill_state WHERE sport=?").bind(sport).first();
-  const month=state?.next_month||"202401";
-  if(month<=currentMonth){
-   const board=await fetchSportEvents(sport,month);for(const e of board.events){await persistEvent(env,sport,e);count++;}
-   const nextDate=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(4,6)),1));const nextMonth=nextDate.getUTCFullYear()+String(nextDate.getUTCMonth()+1).padStart(2,"0");
-   await env.DB.prepare("INSERT INTO backfill_state(sport,next_month) VALUES(?,?) ON CONFLICT(sport) DO UPDATE SET next_month=excluded.next_month,updated_at=CURRENT_TIMESTAMP").bind(sport,nextMonth).run();
+  await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,error=COALESCE(error,'Ejecución interrumpida: se superó el tiempo máximo de espera.') WHERE sport=? AND completed_at IS NULL AND datetime(started_at)<datetime('now','-10 minutes')").bind(sport).run();
+  const run=await env.DB.prepare("INSERT INTO ingestion_runs(sport) VALUES(?)").bind(sport).run();
+  const runId=run.meta?.last_row_id; let count=0,monthsProcessed=0;
+  try{
+    const current=new Date(),currentMonth=current.getUTCFullYear()+String(current.getUTCMonth()+1).padStart(2,"0");
+    await env.DB.prepare("INSERT OR IGNORE INTO backfill_state(sport,next_month) VALUES(?,'202401')").bind(sport).run();
+    const state=await env.DB.prepare("SELECT next_month FROM backfill_state WHERE sport=?").bind(sport).first();
+    let month=state?.next_month||"202401";
+    for(let i=0;i<2 && month<=currentMonth;i++){
+      const board=await fetchSportEvents(sport,month);
+      for(const e of board.events){await persistEvent(env,sport,e);count++;}
+      const nextDate=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(4,6)),1));
+      month=nextDate.getUTCFullYear()+String(nextDate.getUTCMonth()+1).padStart(2,"0");
+      await env.DB.prepare("UPDATE backfill_state SET next_month=?,updated_at=CURRENT_TIMESTAMP WHERE sport=?").bind(month,sport).run();
+      monthsProcessed++;
+    }
+    const live=await fetchSportEvents(sport);
+    for(const e of live.events){await persistEvent(env,sport,e);count++;}
+    const pending=await env.DB.prepare("SELECT event_id FROM events WHERE sport=? AND status='final' AND event_id NOT IN (SELECT event_id FROM event_stats WHERE sport=?) ORDER BY start_at DESC LIMIT 2").bind(sport,sport).all();
+    for(const row of pending.results||[])await storeEventSummary(env,sport,row.event_id);
+    await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,events_seen=?,predictions_saved=(SELECT COUNT(*) FROM predictions WHERE created_at >= (SELECT started_at FROM ingestion_runs WHERE id=?) AND sport=?) WHERE id=?").bind(count,runId,sport,runId).run();
+    return {events:count,months:monthsProcessed,nextMonth:month};
+  }catch(e){
+    await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,error=? WHERE id=?").bind(String(e.message||e).slice(0,500),runId).run();
+    throw e;
   }
-  const live=await fetchSportEvents(sport);for(const e of live.events){await persistEvent(env,sport,e);count++;}
-  const pending=await env.DB.prepare("SELECT event_id FROM events WHERE sport=? AND status='final' AND event_id NOT IN (SELECT event_id FROM event_stats WHERE sport=?) ORDER BY start_at DESC LIMIT 2").bind(sport,sport).all();
-  for(const row of pending.results||[])await storeEventSummary(env,sport,row.event_id);
-  await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,events_seen=?,predictions_saved=(SELECT COUNT(*) FROM predictions WHERE created_at >= (SELECT started_at FROM ingestion_runs WHERE id=?) AND sport=?) WHERE id=?").bind(count,runId,sport,runId).run();return count;
- }catch(e){await env.DB.prepare("UPDATE ingestion_runs SET completed_at=CURRENT_TIMESTAMP,error=? WHERE id=?").bind(String(e.message||e).slice(0,500),runId).run();throw e;}
 }
 export default {
  async fetch(request,env,ctx){
