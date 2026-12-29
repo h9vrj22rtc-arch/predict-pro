@@ -74,7 +74,7 @@ async function ingestSport(env,sport){
 export default {
  async fetch(request,env,ctx){
   const u=new URL(request.url);
-  if(u.pathname==="/api/model-info")return Response.json({version:"baseline-records-v1",method:"Smoothed win/loss records + Elo-style logistic conversion + home advantage",limitations:["No incluye lesiones ni alineaciones","No incluye cuotas ni movimientos de mercado","No predice empate en fútbol","Solo calcula cuando hay registros comparables"],disclaimer:"Modelo experimental, no validado como sistema de apuestas."});
+  if(u.pathname==="/api/model-info")return Response.json({version:"baseline-records-v1",method:"Smoothed win/loss records + Elo-style logistic conversion + home advantage",limitations:["No incluye lesiones ni alineaciones","No incluye cuotas ni movimientos de mercado","No predice empate en fútbol","No estima tenis sin modelo por superficie y ranking","Solo calcula cuando hay registros comparables"],disclaimer:"Modelo experimental, no validado como sistema de apuestas."});
   if(u.pathname==="/api/health")return Response.json({ok:true,app:"Predict Pro",database:!!env.DB,sports:Object.keys(SPORTS),timestamp:new Date().toISOString()});
   if(u.pathname==="/api/status"){
     if(!env.DB)return Response.json({database:false,ingestion:[]},{status:503});
