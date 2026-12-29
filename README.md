@@ -3,7 +3,7 @@
 Plataforma deportiva responsive con calendarios, resultados, histórico, estadísticas y predicciones experimentales. Desplegada en Cloudflare Workers con almacenamiento D1 en la UE.
 
 ## Funcionalidades
-- Calendario y resultados de fútbol (Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 y Champions League), NBA, tenis ATP/WTA, NFL, NHL y MLB.
+- Calendario seleccionable por fecha, filtros de competición y estado (directo, próximo, finalizado), favoritos persistentes en el navegador y actualización manual.\n- Calendario y resultados de fútbol (Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 y Champions League), NBA, tenis ATP/WTA, NFL, NHL y MLB.
 - Búsqueda por equipos y competición, con filtros interactivos por competición y estado (en directo, próximos y finalizados).
 - Actualización manual y recopilación programada cada 30 minutos.
 - Importación histórica progresiva desde enero de 2024, con dos meses por deporte en cada ciclo automático.
