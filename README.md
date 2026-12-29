@@ -5,7 +5,7 @@ Plataforma deportiva responsive con calendarios, resultados, histórico, estadí
 ## Funcionalidades
 - Calendario seleccionable por fecha, filtros de competición y estado (directo, próximo, finalizado), favoritos persistentes en el navegador y actualización manual.\n- Calendario y resultados de fútbol (Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 y Champions League), NBA, tenis ATP/WTA, NFL, NHL y MLB.
 - Búsqueda por equipos y competición, con filtros interactivos por competición y estado (en directo, próximos y finalizados).
-- Actualización manual y recopilación programada cada 30 minutos.
+- Actualización automática del marcador cada 60 segundos en primer plano; se pausa en segundo plano y se reanuda al volver.\n- Recopilación histórica programada cada 30 minutos.\n- Estado de directo enriquecido con periodo, reloj y descripción cuando ESPN los proporciona.\n- Clasificaciones de liga en tiempo real para fútbol (seis competiciones), NBA, NFL, NHL y MLB; agrupadas por conferencia/división cuando la fuente lo devuelve.
 - Importación histórica progresiva desde enero de 2024, con dos meses por deporte en cada ciclo automático.
 - Resúmenes de partidos y estadísticas detalladas cuando ESPN los proporciona; el enriquecimiento de tenis reintenta recuperar marcadores finales y parciales.
 - Predicciones experimentales guardadas una sola vez antes del comienzo; no se generan pronósticos retrospectivos.
@@ -15,7 +15,7 @@ Plataforma deportiva responsive con calendarios, resultados, histórico, estadí
 
 ## API
 - `GET /api/health`
-- `GET /api/events?sport=futbol` (futbol, baloncesto, tenis, nfl, hockey, beisbol)
+- `GET /api/events?sport=futbol` (futbol, baloncesto, tenis, nfl, hockey, beisbol)\n- `GET /api/events?sport=futbol&date=YYYYMMDD`\n- `GET /api/standings?sport=futbol` (clasificaciones ESPN; tenis no disponible en esta integración)
 - `GET /api/event?sport=futbol&id=EVENT_ID`
 - `GET /api/model-info`
 - `GET /api/status`
