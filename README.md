@@ -6,7 +6,7 @@ Plataforma deportiva responsive con calendarios, resultados, histórico, estadí
 - Calendario y resultados de fútbol (Premier League), NBA, tenis ATP/WTA, NFL, NHL y MLB.
 - Búsqueda por equipos, jugadores y competición.
 - Actualización manual y recopilación programada cada 30 minutos.
-- Importación histórica progresiva por meses desde enero de 2024.
+- Importación histórica progresiva desde enero de 2024, con dos meses por deporte en cada ciclo automático.
 - Resúmenes de partidos y estadísticas detalladas cuando ESPN los proporciona.
 - Predicciones experimentales guardadas una sola vez antes del comienzo; no se generan pronósticos retrospectivos.
 - Evaluación retrospectiva únicamente contra resultados confirmados y predicciones previas, con Brier Score multiclase en fútbol y precisión por resultado.
@@ -36,7 +36,7 @@ La base D1 `predict-pro-data` contiene:
 - `ingestion_runs`: auditoría de ejecuciones y errores.
 - `backfill_state`: avance mensual de la importación histórica.
 
-La ingesta programada se ejecuta cada 30 minutos y procesa los deportes de forma secuencial para reducir presión sobre ESPN y D1. Cada petición externa tiene un tiempo máximo de espera; las ejecuciones interrumpidas se cierran y se reintentan en el siguiente ciclo. Las consultas de calendario también actualizan el histórico. El backfill procesa un mes por deporte en cada ejecución y avanza progresivamente. Los resultados se evalúan solo contra predicciones que ya existían antes del comienzo.
+La ingesta programada se ejecuta cada 30 minutos y procesa los deportes de forma secuencial para reducir presión sobre ESPN y D1. Cada petición externa tiene un tiempo máximo de espera; las ejecuciones interrumpidas se cierran y se reintentan en el siguiente ciclo. Las consultas de calendario también actualizan el histórico. El backfill procesa hasta dos meses por deporte en cada ejecución, inicializa automáticamente el estado de todos los deportes y conserva el último mes confirmado para reanudar sin saltos. Los resultados se evalúan solo contra predicciones que ya existían antes del comienzo. El contador de histórico considera partidos finalizados con marcador disponible, no eventos futuros.
 
 ## Modelo actual: predictive-context-v2
 - Fútbol: estimación 1X2 con distribución de Poisson a partir de promedios ofensivos y defensivos recientes.
@@ -44,7 +44,7 @@ La ingesta programada se ejecuta cada 30 minutos y procesa los deportes de forma
 - Mínimo de tres resultados finalizados por participante para publicar una estimación.
 - Tenis: no se publica todavía un pronóstico; necesita un modelo validado que incorpore ranking, superficie y formato.
 
-**Limitaciones:** modelo experimental, no validado como sistema de apuestas ni apto para prometer rentabilidad. No incorpora lesiones, alineaciones, descanso, viajes, superficie, fuerza del calendario ni cuotas en tiempo real. Las probabilidades no equivalen a confianza estadística. Brier Score y MAE son métricas descriptivas y necesitan una muestra amplia, calibración y evaluación independiente.
+**Limitaciones:** modelo experimental, no validado como sistema de apuestas ni apto para prometer rentabilidad. No incorpora lesiones, alineaciones, descanso, viajes, superficie, fuerza del calendario ni cuotas en tiempo real. Las probabilidades no equivalen a confianza estadística. Brier Score y accuracy son métricas descriptivas y necesitan una muestra amplia, calibración y evaluación independiente.
 
 ## Estado comercial
 No hay cuentas de usuario, pagos ni anuncios activos. Se mantienen fuera del alcance hasta completar primero fiabilidad, datos y validación.
