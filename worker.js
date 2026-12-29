@@ -127,7 +127,7 @@ export default {
   if(u.pathname==="/api/performance"){
     if(!env.DB)return Response.json({error:"Base de datos no conectada"},{status:503});
     const rows=await env.DB.prepare("SELECT sport,model_version,COUNT(*) AS evaluated,ROUND(AVG(brier_score),4) AS brier_score,ROUND(AVG(CASE WHEN actual_outcome=(CASE WHEN predicted_home_probability>=COALESCE(predicted_draw_probability,0) AND predicted_home_probability>=COALESCE(predicted_away_probability,1-predicted_home_probability) THEN 'home' WHEN COALESCE(predicted_draw_probability,0)>=COALESCE(predicted_away_probability,1-predicted_home_probability) THEN 'draw' ELSE 'away' END) THEN 1.0 ELSE 0.0 END),4) AS accuracy FROM model_evaluations GROUP BY sport,model_version ORDER BY sport").all();
-    const total=await env.DB.prepare("SELECT COUNT(*) AS events FROM events").first();
+    const total=await env.DB.prepare("SELECT COUNT(*) AS events FROM events WHERE status='final' AND home_score IS NOT NULL AND away_score IS NOT NULL").first();
     return Response.json({historicalEvents:total?.events||0,metrics:rows.results||[],note:"Las métricas solo se calculan con partidos finalizados y resultados confirmados. Brier score: menor es mejor."});
   }
   if(u.pathname==="/api/team-stats"){
@@ -165,11 +165,11 @@ export default {
   if(!env.DB)throw Error("D1 binding DB missing");
   const results=[];
   for(const sport of Object.keys(SPORTS)){
-    try{const events=await ingestSport(env,sport);results.push({sport,status:"fulfilled",events});}
+    try{const events=await ingestSport(env,sport);results.push({sport,status:"fulfilled",...events});}
     catch(error){console.error("Predict Pro ingestion failed",sport,String(error?.stack||error));results.push({sport,status:"rejected",error:String(error?.message||error)});}
   }
   const failed=results.filter(x=>x.status==="rejected").length;
   const completed=results.filter(x=>x.status==="fulfilled").length;
-  console.log("Predict Pro scheduled ingestion finished",JSON.stringify({cron:event?.cron,completed,failed,events:results.filter(x=>x.status==="fulfilled").reduce((n,x)=>n+Number(x.events||0),0),results}));
+  console.log("Predict Pro scheduled ingestion finished",JSON.stringify({cron:event?.cron,completed,failed,events:results.filter(x=>x.status==="fulfilled").reduce((n,x)=>n+Number(x.events||0),0),months:results.filter(x=>x.status==="fulfilled").reduce((n,x)=>n+Number(x.months||0),0),results}));
  }
 };
