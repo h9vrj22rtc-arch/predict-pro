@@ -44,4 +44,4 @@ Usa registros globales de victorias/derrotas suavizados hacia 50 %, una transfor
 No hay actualmente cobros, cuentas de usuario ni anuncios activos. No se debe presentar la plataforma como servicio de apuestas ni garantizar resultados.
 
 ## Despliegue
-Cloudflare Worker `predict-pro`, con D1 binding `DB` y Cron Trigger cada 30 minutos.
+Cloudflare Worker `predict-pro`, con D1 binding `DB` (región UE), Cron Trigger cada 30 minutos y observabilidad de logs/trazas activada.
