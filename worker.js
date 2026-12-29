@@ -173,7 +173,7 @@ export default {
   if(u.pathname==="/api/history"){
     if(!env.DB)return Response.json({error:"Base de datos no conectada"},{status:503});
     const days=Math.max(1,Math.min(3650,Number(u.searchParams.get("days")||30))),sport=u.searchParams.get("sport");
-    const rows=await env.DB.prepare("SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.status='final' AND datetime(e.start_at)>=datetime('now',?) AND datetime(e.start_at)<=CURRENT_TIMESTAMP AND (? IS NULL OR e.sport=?) ORDER BY e.start_at DESC LIMIT 500").bind("-"+days+" days",sport,sport).all();
+    const rows=await env.DB.prepare("SELECT e.sport,e.event_id,e.competition,e.start_at,e.home_name,e.away_name,e.home_score,e.away_score,e.status,p.model_version,p.home_probability,p.away_probability,p.sample_size,m.brier_score,m.actual_home_win FROM events e LEFT JOIN predictions p ON p.sport=e.sport AND p.event_id=e.event_id LEFT JOIN model_evaluations m ON m.sport=e.sport AND m.event_id=e.event_id AND m.model_version=p.model_version WHERE e.status='final' AND e.home_score IS NOT NULL AND e.away_score IS NOT NULL AND datetime(e.start_at)>=datetime('now',?) AND datetime(e.start_at)<=CURRENT_TIMESTAMP AND (? IS NULL OR e.sport=?) ORDER BY e.start_at DESC LIMIT 500").bind("-"+days+" days",sport,sport).all();
     return Response.json({days,events:rows.results||[]});
   }
   if(u.pathname==="/api/events"){
