@@ -151,6 +151,10 @@ export default {
  },
  async scheduled(event,env,ctx){
   if(!env.DB)throw Error("D1 binding DB missing");
-  ctx.waitUntil(Promise.allSettled(Object.keys(SPORTS).map(async s=>{try{return await ingestSport(env,s)}catch(error){console.error("Predict Pro ingestion failed",s,String(error?.stack||error));throw error;}})).then(results=>{const failed=results.filter(x=>x.status==="rejected").length;if(failed)console.error("Predict Pro scheduled ingestion failures",failed,"of",results.length);}));
+  const results=await Promise.allSettled(Object.keys(SPORTS).map(async s=>{try{return await ingestSport(env,s)}catch(error){console.error("Predict Pro ingestion failed",s,String(error?.stack||error));throw error;}}));
+  const failed=results.filter(x=>x.status==="rejected").length;
+  const completed=results.filter(x=>x.status==="fulfilled").length;
+  console.log("Predict Pro scheduled ingestion finished",JSON.stringify({cron:event?.cron,completed,failed,events:results.filter(x=>x.status==="fulfilled").reduce((n,x)=>n+Number(x.value||0),0)}));
+  if(failed)console.error("Predict Pro scheduled ingestion failures",failed,"of",results.length);
  }
 };
