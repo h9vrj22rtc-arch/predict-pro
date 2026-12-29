@@ -29,7 +29,7 @@ async function fetchSportEvents(sport){
     if(!events.length && results.every(x=>x.status==="rejected"))throw Error("No se pudo consultar ATP ni WTA");
     return {events,leagueName:"Tenis ATP / WTA"};
   }
-  const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+SPORTS[sport]+"/scoreboard",{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"}});
+  const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+SPORTS[sport]+"/scoreboard",{headers:{Accept:"application/json","User-Agent":"PredictPro/1.0"},cf:{cacheTtl:90,cacheEverything:true}});
   if(!r.ok)throw Error("ESPN "+r.status);
   const data=await r.json();
   return {events:data.events||[],leagueName:data.leagues?.[0]?.name||NAMES[sport]};
