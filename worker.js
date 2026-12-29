@@ -104,7 +104,6 @@ async function ingestSport(env,sport){
 export default {
  async fetch(request,env,ctx){
   const u=new URL(request.url);
-  if(u.pathname==="/api/internal/backfill" && u.searchParams.get("key")==="pp-once-7f3c9b2e-20261229"){const sport=u.searchParams.get("sport");if(!SPORTS[sport])return Response.json({error:"sport invalid"},{status:400});ctx.waitUntil(ingestSport(env,sport));return Response.json({accepted:true,sport,message:"Backfill iniciado"});}
   if(u.pathname==="/api/model-info")return Response.json({version:"predictive-context-v2",method:"Forma reciente (hasta 20 partidos), balance ofensivo/defensivo, suavizado estadístico y Poisson 1X2 para fútbol",limitations:["No incluye lesiones ni alineaciones en tiempo real","No incluye cuotas ni movimientos de mercado","No genera pronóstico sin al menos 3 resultados por participante","El tenis requiere un modelo específico de superficie y ranking para ganar precisión"],disclaimer:"Modelo experimental, no validado como sistema de apuestas."});
   if(u.pathname==="/api/health")return Response.json({ok:true,app:"Predict Pro",database:!!env.DB,sports:Object.keys(SPORTS),timestamp:new Date().toISOString()});
   if(u.pathname==="/api/status"){
@@ -151,6 +150,6 @@ export default {
  },
  async scheduled(event,env,ctx){
   if(!env.DB)throw Error("D1 binding DB missing");
-  ctx.waitUntil(Promise.allSettled(Object.keys(SPORTS).map(s=>ingestSport(env,s))));
+  ctx.waitUntil(Promise.allSettled(Object.keys(SPORTS).map(async s=>{try{return await ingestSport(env,s)}catch(error){console.error("Predict Pro ingestion failed",s,String(error?.stack||error));throw error;}})).then(results=>{const failed=results.filter(x=>x.status==="rejected").length;if(failed)console.error("Predict Pro scheduled ingestion failures",failed,"of",results.length);}));
  }
 };
