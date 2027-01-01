@@ -186,8 +186,9 @@ function eventSportPath(sport,competition){
   return leagues.find(([key])=>n.includes(key))?.[1]||null;
 }
 async function fetchLiveDetail(env,sport,id){
-  const event=await env.DB.prepare("SELECT event_id,competition,status FROM events WHERE sport=? AND event_id=?").bind(sport,String(id)).first();
+  const event=await env.DB.prepare("SELECT event_id,competition,status,source FROM events WHERE sport=? AND event_id=?").bind(sport,String(id)).first();
   if(!event)return {available:false,reason:"Evento no encontrado en la base de datos."};
+  if(event.source&&event.source!=="ESPN")return {available:false,reason:"El proveedor "+event.source+" no ofrece aquí el resumen detallado de ESPN."};
   const path=eventSportPath(sport,event.competition);
   if(!path)return {available:false,reason:"No se ha podido identificar la competición de origen."};
   const sourceId=sport==="tenis"?String(id).replace(/^(atp|wta)-/,""):String(id);
